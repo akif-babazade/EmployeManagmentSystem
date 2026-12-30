@@ -13,7 +13,7 @@ namespace EmployeManagmentSystem
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
-            var hr = new HumanResourceManager();
+            HumanResourceManager hr = new HumanResourceManager();
             bool running = true;
 
             while (running)
@@ -79,7 +79,7 @@ namespace EmployeManagmentSystem
             string position = ReadLine("Vəzifə: ");
             decimal salary = ReadDecimal("Maaş: ");
             Employee employee = hr.AddEmployee(fullName, position, salary, department);
-            Console.WriteLine($"İşçi əlavə edildi. Nömrəsi: {employee.No}");
+            Console.WriteLine("İşçi əlavə edildi. Nömrəsi: " + employee.No);
         }
 
         static void RemoveEmployee(HumanResourceManager hr)
@@ -108,7 +108,7 @@ namespace EmployeManagmentSystem
         static void ChangeEmployeeStatus(HumanResourceManager hr)
         {
             string no = ReadLine("İşçi nömrəsi: ");
-            var status = ReadEnum<EmployeeStatus>("Yeni status");
+            EmployeeStatus status = ReadEmployeeStatus();
             hr.ChangeEmployeeStatus(no, status);
             Console.WriteLine("İşçinin statusu dəyişdirildi.");
         }
@@ -116,20 +116,20 @@ namespace EmployeManagmentSystem
         static void ChangeDepartmentStatus(HumanResourceManager hr)
         {
             string name = ReadLine("Departamentin adı: ");
-            var status = ReadEnum<DepartmentStatus>("Yeni status");
+            DepartmentStatus status = ReadDepartmentStatus();
             hr.ChangeDepartmentStatus(name, status);
             Console.WriteLine("Departamentin statusu dəyişdirildi.");
         }
 
         static void ShowEmployeesByStatus(HumanResourceManager hr)
         {
-            var status = ReadEnum<EmployeeStatus>("Status");
+            EmployeeStatus status = ReadEmployeeStatus();
             ShowEmployees(hr.GetEmployeesByStatus(status));
         }
 
         static void ShowDepartmentsByStatus(HumanResourceManager hr)
         {
-            var status = ReadEnum<DepartmentStatus>("Status");
+            DepartmentStatus status = ReadDepartmentStatus();
             ShowDepartments(hr.GetDepartmentsByStatus(status));
         }
 
@@ -169,13 +169,11 @@ namespace EmployeManagmentSystem
                 return;
             }
 
-            Console.WriteLine($"{"Ad",-16}{"Status",-10}{"İşçi (aktiv/limit)",-22}{"Maaş (cəmi/limit)",-24}{"Orta maaş",-10}");
-            foreach (var d in departments)
+            Console.WriteLine("Ad | Status | İşçi (aktiv/limit) | Maaş (cəmi/limit) | Orta maaş");
+            foreach (Department d in departments)
             {
-                Console.WriteLine($"{d.Name,-16}{d.Status,-10}" +
-                                  $"{d.ActiveEmployeeCount() + "/" + d.WorkerLimit,-22}" +
-                                  $"{d.CalcTotalSalary().ToString("0.##") + "/" + d.SalaryLimit.ToString("0.##"),-24}" +
-                                  $"{d.CalcSalaryAverage():0.##}");
+                Console.WriteLine($"{d.Name} | {d.Status} | {d.ActiveEmployeeCount()}/{d.WorkerLimit} | " +
+                                  $"{d.CalcTotalSalary():0.##}/{d.SalaryLimit:0.##} | {d.CalcSalaryAverage():0.##}");
             }
         }
 
@@ -188,52 +186,77 @@ namespace EmployeManagmentSystem
             }
 
             Console.WriteLine($"{"No",-8} {"Ad Soyad",-22} {"Vəzifə",-18} {"Maaş",10}  {"Departament",-14} Status");
-            foreach (var e in employees)
+            foreach (Employee e in employees)
                 Console.WriteLine(e);
         }
 
-        static void Error(string title, Exception ex) => Console.WriteLine($"[Xəta] {title}: {ex.Message}");
+        static void Error(string title, Exception ex)
+        {
+            Console.WriteLine($"[Xəta] {title}: {ex.Message}");
+        }
 
         // ---------------- Daxiletmə ----------------
 
         static string ReadLine(string prompt)
         {
             Console.Write(prompt);
-            string? line = Console.ReadLine();
-            if (line == null) Environment.Exit(0); // giriş bitdi
+            string line = Console.ReadLine();
+            if (line == null)
+                Environment.Exit(0); // giriş bitdi
             return line.Trim();
         }
 
         static int ReadInt(string prompt)
         {
-            while (true)
-            {
-                if (int.TryParse(ReadLine(prompt), out int value)) return value;
+            int value;
+            while (!int.TryParse(ReadLine(prompt), out value))
                 Console.WriteLine("Tam ədəd daxil edin.");
-            }
+            return value;
         }
 
         static decimal ReadDecimal(string prompt)
         {
+            decimal value;
+            while (!decimal.TryParse(ReadLine(prompt), out value))
+                Console.WriteLine("Ədəd daxil edin.");
+            return value;
+        }
+
+        static EmployeeStatus ReadEmployeeStatus()
+        {
             while (true)
             {
-                if (decimal.TryParse(ReadLine(prompt), out decimal value)) return value;
-                Console.WriteLine("Ədəd daxil edin.");
+                Console.WriteLine("Status:");
+                Console.WriteLine("  1. Active");
+                Console.WriteLine("  2. OnLeave");
+                Console.WriteLine("  3. Resigned");
+                Console.WriteLine("  4. Blocked");
+
+                switch (ReadLine("Seçim: "))
+                {
+                    case "1": return EmployeeStatus.Active;
+                    case "2": return EmployeeStatus.OnLeave;
+                    case "3": return EmployeeStatus.Resigned;
+                    case "4": return EmployeeStatus.Blocked;
+                    default: Console.WriteLine("Yanlış seçim."); break;
+                }
             }
         }
 
-        static T ReadEnum<T>(string title) where T : struct, Enum
+        static DepartmentStatus ReadDepartmentStatus()
         {
-            var values = Enum.GetValues<T>();
             while (true)
             {
-                Console.WriteLine($"{title}:");
-                for (int i = 0; i < values.Length; i++)
-                    Console.WriteLine($"  {i + 1}. {values[i]}");
+                Console.WriteLine("Status:");
+                Console.WriteLine("  1. Active");
+                Console.WriteLine("  2. Inactive");
 
-                if (int.TryParse(ReadLine("Seçim: "), out int n) && n >= 1 && n <= values.Length)
-                    return values[n - 1];
-                Console.WriteLine("Yanlış seçim.");
+                switch (ReadLine("Seçim: "))
+                {
+                    case "1": return DepartmentStatus.Active;
+                    case "2": return DepartmentStatus.Inactive;
+                    default: Console.WriteLine("Yanlış seçim."); break;
+                }
             }
         }
     }

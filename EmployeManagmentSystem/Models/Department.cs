@@ -9,16 +9,19 @@ namespace EmployeManagmentSystem.Models
         public const int MinWorkerLimit = 1;
         public const int MinSalaryLimit = 250;
 
-        private string _name = string.Empty;
+        private string _name;
         private int _workerLimit;
         private decimal _salaryLimit;
 
+        public Employee[] Employees { get; private set; }
+        public DepartmentStatus Status { get; set; }
+
         public string Name
         {
-            get => _name;
+            get { return _name; }
             set
             {
-                if (value == null || value.Trim().Length < MinNameLength)
+                if (string.IsNullOrWhiteSpace(value) || value.Trim().Length < MinNameLength)
                     throw new InvalidDepartmentDataException($"Departament adı minimum {MinNameLength} simvoldan ibarət olmalıdır.");
                 _name = value.Trim();
             }
@@ -26,7 +29,7 @@ namespace EmployeManagmentSystem.Models
 
         public int WorkerLimit
         {
-            get => _workerLimit;
+            get { return _workerLimit; }
             set
             {
                 if (value < MinWorkerLimit)
@@ -37,7 +40,7 @@ namespace EmployeManagmentSystem.Models
 
         public decimal SalaryLimit
         {
-            get => _salaryLimit;
+            get { return _salaryLimit; }
             set
             {
                 if (value < MinSalaryLimit)
@@ -46,42 +49,70 @@ namespace EmployeManagmentSystem.Models
             }
         }
 
-        public Employee[] Employees { get; private set; } = Array.Empty<Employee>();
-
-        public DepartmentStatus Status { get; set; } = DepartmentStatus.Active;
-
         public Department(string name, int workerLimit, decimal salaryLimit)
         {
             Name = name;
             WorkerLimit = workerLimit;
             SalaryLimit = salaryLimit;
             Status = DepartmentStatus.Active;
+            Employees = new Employee[0];
         }
 
-        // Aktiv işçilərin sayı (Blocked/Resigned sayılmır)
-        public int ActiveEmployeeCount() => Employees.Count(e => e.IsActive);
+        // Aktiv işçilərin sayı
+        public int ActiveEmployeeCount()
+        {
+            int count = 0;
+            foreach (Employee employee in Employees)
+            {
+                if (employee.IsActive())
+                    count++;
+            }
+            return count;
+        }
 
         // Aktiv işçilərin ümumi maaşı
-        public decimal CalcTotalSalary() => Employees.Where(e => e.IsActive).Sum(e => e.Salary);
+        public decimal CalcTotalSalary()
+        {
+            decimal total = 0;
+            foreach (Employee employee in Employees)
+            {
+                if (employee.IsActive())
+                    total += employee.Salary;
+            }
+            return total;
+        }
 
         // Aktiv işçilərin orta maaşı
         public decimal CalcSalaryAverage()
         {
-            var active = Employees.Where(e => e.IsActive).ToArray();
-            return active.Length == 0 ? 0 : active.Sum(e => e.Salary) / active.Length;
+            int count = ActiveEmployeeCount();
+            if (count == 0)
+                return 0;
+            return CalcTotalSalary() / count;
         }
 
-        internal void AddEmployee(Employee employee)
+        public void AddEmployee(Employee employee)
         {
-            var newArray = new Employee[Employees.Length + 1];
-            Array.Copy(Employees, newArray, Employees.Length);
-            newArray[^1] = employee;
+            Employee[] newArray = new Employee[Employees.Length + 1];
+            for (int i = 0; i < Employees.Length; i++)
+                newArray[i] = Employees[i];
+            newArray[newArray.Length - 1] = employee;
             Employees = newArray;
         }
 
-        internal void RemoveEmployee(Employee employee)
+        public void RemoveEmployee(Employee employee)
         {
-            Employees = Employees.Where(e => e != employee).ToArray();
+            Employee[] newArray = new Employee[Employees.Length - 1];
+            int index = 0;
+            foreach (Employee item in Employees)
+            {
+                if (item != employee)
+                {
+                    newArray[index] = item;
+                    index++;
+                }
+            }
+            Employees = newArray;
         }
     }
 }
