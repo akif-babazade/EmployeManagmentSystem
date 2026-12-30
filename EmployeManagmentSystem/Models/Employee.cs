@@ -8,16 +8,17 @@ namespace EmployeManagmentSystem.Models
         public const int MinSalary = 250;
         public const int MinPositionLength = 2;
 
-        private string _fullName = string.Empty;
-        private string _position = string.Empty;
+        private string _fullName;
+        private string _position;
         private decimal _salary;
 
-        // Nömrəni yalnız sistem (HumanResourceManager) təyin edir
-        public string No { get; internal set; } = string.Empty;
+        public string No { get; set; }
+        public string DepartmentName { get; set; }
+        public EmployeeStatus Status { get; set; }
 
         public string FullName
         {
-            get => _fullName;
+            get { return _fullName; }
             set
             {
                 if (string.IsNullOrWhiteSpace(value))
@@ -28,10 +29,10 @@ namespace EmployeManagmentSystem.Models
 
         public string Position
         {
-            get => _position;
+            get { return _position; }
             set
             {
-                if (value == null || value.Trim().Length < MinPositionLength)
+                if (string.IsNullOrWhiteSpace(value) || value.Trim().Length < MinPositionLength)
                     throw new InvalidEmployeeDataException($"Vəzifə minimum {MinPositionLength} simvoldan ibarət olmalıdır.");
                 _position = value.Trim();
             }
@@ -39,7 +40,7 @@ namespace EmployeManagmentSystem.Models
 
         public decimal Salary
         {
-            get => _salary;
+            get { return _salary; }
             set
             {
                 if (value < MinSalary)
@@ -48,12 +49,11 @@ namespace EmployeManagmentSystem.Models
             }
         }
 
-        public string DepartmentName { get; internal set; } = string.Empty;
-
-        public EmployeeStatus Status { get; set; } = EmployeeStatus.Active;
-
         // Blocked və Resigned statusunda olan işçi aktiv sayılmır
-        public bool IsActive => Status != EmployeeStatus.Blocked && Status != EmployeeStatus.Resigned;
+        public bool IsActive()
+        {
+            return Status != EmployeeStatus.Blocked && Status != EmployeeStatus.Resigned;
+        }
 
         public Employee(string fullName, string position, decimal salary, string departmentName)
         {
@@ -64,7 +64,9 @@ namespace EmployeManagmentSystem.Models
             Status = EmployeeStatus.Active;
         }
 
-        public override string ToString() =>
-            $"{No,-8} {FullName,-22} {Position,-18} {Salary,10:0.##}  {DepartmentName,-14} {Status}";
+        public override string ToString()
+        {
+            return $"{No,-8} {FullName,-22} {Position,-18} {Salary,10:0.##}  {DepartmentName,-14} {Status}";
+        }
     }
 }

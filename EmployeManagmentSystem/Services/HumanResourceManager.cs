@@ -14,8 +14,7 @@ namespace EmployeManagmentSystem.Services
 
         public void AddDepartment(string name, int workerLimit, decimal salaryLimit)
         {
-            // Konstruktor məlumatları yoxlayır və InvalidDepartmentDataException atır
-            var department = new Department(name, workerLimit, salaryLimit);
+            Department department = new Department(name, workerLimit, salaryLimit);
 
             if (FindDepartment(department.Name) != null)
                 throw new DuplicateDepartmentException($"'{department.Name}' adlı departament artıq mövcuddur.");
@@ -23,21 +22,24 @@ namespace EmployeManagmentSystem.Services
             Departments.Add(department);
         }
 
-        public List<Department> GetDepartments() => Departments.ToList();
+        public List<Department> GetDepartments()
+        {
+            return new List<Department>(Departments);
+        }
 
         public void EditDepartment(string oldName, string newName)
         {
             Department department = GetDepartment(oldName);
 
-            if (newName == null || newName.Trim().Length < Department.MinNameLength)
+            if (string.IsNullOrWhiteSpace(newName) || newName.Trim().Length < Department.MinNameLength)
                 throw new InvalidDepartmentDataException($"Departament adı minimum {Department.MinNameLength} simvoldan ibarət olmalıdır.");
 
-            var existing = FindDepartment(newName);
+            Department existing = FindDepartment(newName);
             if (existing != null && existing != department)
                 throw new DuplicateDepartmentException($"'{newName.Trim()}' adlı departament artıq mövcuddur.");
 
             department.Name = newName;
-            foreach (var employee in department.Employees)
+            foreach (Employee employee in department.Employees)
                 employee.DepartmentName = department.Name;
         }
 
@@ -48,8 +50,7 @@ namespace EmployeManagmentSystem.Services
             if (department.Status == DepartmentStatus.Inactive)
                 throw new InvalidDepartmentDataException($"'{department.Name}' departamenti Inactive statusundadır, işçi əlavə etmək olmaz.");
 
-            // Məlumatlar düzgün deyilsə InvalidEmployeeDataException atılır
-            var employee = new Employee(fullName, position, salary, department.Name);
+            Employee employee = new Employee(fullName, position, salary, department.Name);
 
             if (department.ActiveEmployeeCount() + 1 > department.WorkerLimit)
                 throw new EmployeeLimitExceededException($"'{department.Name}' departamentində işçi limiti ({department.WorkerLimit}) dolub.");
@@ -71,10 +72,17 @@ namespace EmployeManagmentSystem.Services
         public void RemoveEmployee(string employeeNo, string departmentName)
         {
             Department department = GetDepartment(departmentName);
-            Employee employee = department.Employees.FirstOrDefault(e => SameText(e.No, employeeNo))
-                ?? throw new EmployeeNotFoundException($"'{departmentName}' departamentində '{employeeNo}' nömrəli işçi tapılmadı.");
 
-            department.RemoveEmployee(employee);
+            foreach (Employee employee in department.Employees)
+            {
+                if (SameText(employee.No, employeeNo))
+                {
+                    department.RemoveEmployee(employee);
+                    return;
+                }
+            }
+
+            throw new EmployeeNotFoundException($"'{departmentName}' departamentində '{employeeNo}' nömrəli işçi tapılmadı.");
         }
 
         public void EditEmployee(string employeeNo, decimal newSalary, string newPosition)
@@ -83,9 +91,9 @@ namespace EmployeManagmentSystem.Services
             Department department = GetDepartment(employee.DepartmentName);
 
             // Yeni məlumatların düzgünlüyünü yoxlamaq üçün müvəqqəti işçi
-            var check = new Employee(employee.FullName, newPosition, newSalary, employee.DepartmentName);
+            Employee check = new Employee(employee.FullName, newPosition, newSalary, employee.DepartmentName);
 
-            if (employee.IsActive)
+            if (employee.IsActive())
             {
                 decimal newTotal = department.CalcTotalSalary() - employee.Salary + check.Salary;
                 if (newTotal > department.SalaryLimit)
@@ -98,30 +106,40 @@ namespace EmployeManagmentSystem.Services
 
         public List<Employee> Search(string text)
         {
-            text = (text ?? string.Empty).Trim();
-            if (text.Length == 0)
-                return new List<Employee>();
+            List<Employee> result = new List<Employee>();
 
-            return Departments
-                .SelectMany(d => d.Employees)
-                .Where(e => ContainsText(e.FullName, text)
-                         || ContainsText(e.Position, text)
-                         || ContainsText(e.No, text))
-                .ToList();
+            if (string.IsNullOrWhiteSpace(text))
+                return result;
+
+            text = text.Trim();
+
+            foreach (Department department in Departments)
+            {
+                foreach (Employee employee in department.Employees)
+                {
+                    if (ContainsText(employee.FullName, text)
+                        || ContainsText(employee.Position, text)
+                        || ContainsText(employee.No, text))
+                    {
+                        result.Add(employee);
+                    }
+                }
+            }
+
+            return result;
         }
 
         // ---------------- Bonus ----------------
 
         public void ChangeEmployeeStatus(string employeeNo, EmployeeStatus status)
         {
-            if (!Enum.IsDefined(status))
-                throw new InvalidEmployeeDataException("Yanlış işçi statusu.");
-
             Employee employee = GetEmployee(employeeNo);
             Department department = GetDepartment(employee.DepartmentName);
 
-            bool becomesActive = !employee.IsActive && status != EmployeeStatus.Blocked && status != EmployeeStatus.Resigned;
-            if (becomesActive)
+            bool newStatusIsActive = status != EmployeeStatus.Blocked && status != EmployeeStatus.Resigned;
+
+            // Passiv işçi yenidən aktiv olursa limitlər yoxlanılır
+            if (!employee.IsActive() && newStatusIsActive)
             {
                 if (department.ActiveEmployeeCount() + 1 > department.WorkerLimit)
                     throw new EmployeeLimitExceededException($"'{department.Name}' departamentində işçi limiti ({department.WorkerLimit}) dolub.");
@@ -134,17 +152,38 @@ namespace EmployeManagmentSystem.Services
 
         public void ChangeDepartmentStatus(string departmentName, DepartmentStatus status)
         {
-            if (!Enum.IsDefined(status))
-                throw new InvalidDepartmentDataException("Yanlış departament statusu.");
-
-            GetDepartment(departmentName).Status = status;
+            Department department = GetDepartment(departmentName);
+            department.Status = status;
         }
 
-        public List<Employee> GetEmployeesByStatus(EmployeeStatus status) =>
-            Departments.SelectMany(d => d.Employees).Where(e => e.Status == status).ToList();
+        public List<Employee> GetEmployeesByStatus(EmployeeStatus status)
+        {
+            List<Employee> result = new List<Employee>();
 
-        public List<Department> GetDepartmentsByStatus(DepartmentStatus status) =>
-            Departments.Where(d => d.Status == status).ToList();
+            foreach (Department department in Departments)
+            {
+                foreach (Employee employee in department.Employees)
+                {
+                    if (employee.Status == status)
+                        result.Add(employee);
+                }
+            }
+
+            return result;
+        }
+
+        public List<Department> GetDepartmentsByStatus(DepartmentStatus status)
+        {
+            List<Department> result = new List<Department>();
+
+            foreach (Department department in Departments)
+            {
+                if (department.Status == status)
+                    result.Add(department);
+            }
+
+            return result;
+        }
 
         public void RemoveDepartment(string departmentName)
         {
@@ -160,26 +199,59 @@ namespace EmployeManagmentSystem.Services
 
         private string GenerateEmployeeNo(string departmentName)
         {
-            string prefix = departmentName.Trim().Substring(0, 2).ToUpperInvariant();
+            string prefix = departmentName.Trim().Substring(0, 2).ToUpper();
             return prefix + (_employeeCounter + 1);
         }
 
-        private Department? FindDepartment(string? name) =>
-            Departments.FirstOrDefault(d => SameText(d.Name, name));
+        private Department FindDepartment(string name)
+        {
+            foreach (Department department in Departments)
+            {
+                if (SameText(department.Name, name))
+                    return department;
+            }
+            return null;
+        }
 
-        private Department GetDepartment(string? name) =>
-            FindDepartment(name) ?? throw new DepartmentNotFoundException($"'{name}' adlı departament tapılmadı.");
+        private Department GetDepartment(string name)
+        {
+            Department department = FindDepartment(name);
+            if (department == null)
+                throw new DepartmentNotFoundException($"'{name}' adlı departament tapılmadı.");
+            return department;
+        }
 
-        private Employee? FindEmployee(string? no) =>
-            Departments.SelectMany(d => d.Employees).FirstOrDefault(e => SameText(e.No, no));
+        private Employee FindEmployee(string no)
+        {
+            foreach (Department department in Departments)
+            {
+                foreach (Employee employee in department.Employees)
+                {
+                    if (SameText(employee.No, no))
+                        return employee;
+                }
+            }
+            return null;
+        }
 
-        private Employee GetEmployee(string? no) =>
-            FindEmployee(no) ?? throw new EmployeeNotFoundException($"'{no}' nömrəli işçi tapılmadı.");
+        private Employee GetEmployee(string no)
+        {
+            Employee employee = FindEmployee(no);
+            if (employee == null)
+                throw new EmployeeNotFoundException($"'{no}' nömrəli işçi tapılmadı.");
+            return employee;
+        }
 
-        private static bool SameText(string? a, string? b) =>
-            a != null && b != null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+        private bool SameText(string a, string b)
+        {
+            if (a == null || b == null)
+                return false;
+            return a.Trim().ToLower() == b.Trim().ToLower();
+        }
 
-        private static bool ContainsText(string source, string text) =>
-            source.Contains(text, StringComparison.OrdinalIgnoreCase);
+        private bool ContainsText(string source, string text)
+        {
+            return source.ToLower().Contains(text.ToLower());
+        }
     }
 }
