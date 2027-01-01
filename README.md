@@ -1,21 +1,21 @@
 # Employee Management System
 
-C# (.NET 10) konsol tətbiqi: departament və işçilərin idarə olunması.
+Sadə C# (.NET 10) konsol proqramı. Departamentlər və işçilər əlavə etmək, dəyişmək, silmək və axtarmaq olur.
 
-## Qovluq strukturu
-- `Models/` — `Employee`, `Department`
-- `Enums/` — `EmployeeStatus`, `DepartmentStatus`
-- `Exceptions/` — xüsusi exception sinifləri
+## Fayllar
+- `Models/` — `Employee` (işçi) və `Department` (departament)
+- `Enums/` — statuslar (`EmployeeStatus`, `DepartmentStatus`)
+- `Exceptions/` — xəta növləri
 - `Interfaces/` — `IHumanResourceManager`
-- `Services/` — `HumanResourceManager`
-- `Program.cs` — konsol menyusu
+- `Services/` — `HumanResourceManager` (əsas iş məntiqi)
+- `Program.cs` — menyu
 
-## Əsas qaydalar
-- İşçi nömrəsi: departamentin ilk 2 hərfi + sıra nömrəsi (1001-dən başlayır), məs. `MA1035`
-- Maaş minimum 250, vəzifə minimum 2 simvol
-- Blocked/Resigned işçilər aktiv sayılmır (limitlərə və orta maaşa daxil deyil)
+## Qaydalar
+- İşçi nömrəsi = departamentin ilk 2 hərfi + sıra nömrəsi. Məsələn: `MA1001`
+- Minimum maaş 250, vəzifə ən az 2 hərf
+- Blocked və Resigned işçilər say və maaş limitinə daxil deyil
 - Inactive departamentə işçi əlavə etmək olmaz
-- İşçisi olan departamenti silmək olmaz
+- İçində işçi olan departamenti silmək olmaz
 
 ## İşə salmaq
 ```

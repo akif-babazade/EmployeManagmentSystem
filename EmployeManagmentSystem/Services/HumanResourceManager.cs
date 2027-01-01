@@ -52,11 +52,7 @@ namespace EmployeManagmentSystem.Services
 
             Employee employee = new Employee(fullName, position, salary, department.Name);
 
-            if (department.ActiveEmployeeCount() + 1 > department.WorkerLimit)
-                throw new EmployeeLimitExceededException($"'{department.Name}' departamentində işçi limiti ({department.WorkerLimit}) dolub.");
-
-            if (department.CalcTotalSalary() + employee.Salary > department.SalaryLimit)
-                throw new SalaryLimitExceededException($"'{department.Name}' departamentinin maaş limiti ({department.SalaryLimit}) aşılır.");
+            CheckLimits(department, employee.Salary);
 
             // Nömrə bütün yoxlamalardan sonra yaradılır ki, uğursuz cəhd sayğacı artırmasın
             string no = GenerateEmployeeNo(department.Name);
@@ -141,10 +137,7 @@ namespace EmployeManagmentSystem.Services
             // Passiv işçi yenidən aktiv olursa limitlər yoxlanılır
             if (!employee.IsActive() && newStatusIsActive)
             {
-                if (department.ActiveEmployeeCount() + 1 > department.WorkerLimit)
-                    throw new EmployeeLimitExceededException($"'{department.Name}' departamentində işçi limiti ({department.WorkerLimit}) dolub.");
-                if (department.CalcTotalSalary() + employee.Salary > department.SalaryLimit)
-                    throw new SalaryLimitExceededException($"'{department.Name}' departamentinin maaş limiti ({department.SalaryLimit}) aşılır.");
+                CheckLimits(department, employee.Salary);
             }
 
             employee.Status = status;
@@ -196,6 +189,16 @@ namespace EmployeManagmentSystem.Services
         }
 
         // ---------------- Köməkçi metodlar ----------------
+
+        // Yeni aktiv işçi əlavə olunsa, işçi və maaş limiti aşılırmı?
+        private void CheckLimits(Department department, decimal newSalary)
+        {
+            if (department.ActiveEmployeeCount() + 1 > department.WorkerLimit)
+                throw new EmployeeLimitExceededException($"'{department.Name}' departamentində işçi limiti ({department.WorkerLimit}) dolub.");
+
+            if (department.CalcTotalSalary() + newSalary > department.SalaryLimit)
+                throw new SalaryLimitExceededException($"'{department.Name}' departamentinin maaş limiti ({department.SalaryLimit}) aşılır.");
+        }
 
         private string GenerateEmployeeNo(string departmentName)
         {
